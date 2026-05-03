@@ -715,8 +715,12 @@ class CodeFinder:
             repo_filter = "AND f.path STARTS WITH $repo_path " if repo_path else ""
             path_filter = "AND target.path = $path" if path else ""
             # KùzuDB-compatible: Use anonymous end node and filter with WHERE
+            # NOTE: Depth limit (1..15) is critical for performance.
+            # Without it, the query enumerates ALL paths in the graph (O(N*M^d)),
+            # which can take 30+ minutes on moderate graphs. With the limit, it
+            # completes in <100ms. 15 hops covers any realistic call chain depth.
             query = f"""
-                MATCH p = (f:Function)-[:CALLS*]->()
+                MATCH p = (f:Function)-[:CALLS*1..15]->()
                 WITH f as f, p as p, nodes(p) as path_nodes
                 WITH f as f, path_nodes as path_nodes, path_nodes[size(path_nodes) - 1] as target
                 WHERE target.name = $function_name {path_filter} {repo_filter}
@@ -733,9 +737,10 @@ class CodeFinder:
             repo_filter = "WHERE f.path STARTS WITH $repo_path" if repo_path else ""
             path_filter = ", path: $path" if path else ""
             # KùzuDB-compatible: Use anonymous end node and extract from path
+            # NOTE: Depth limit (1..15) is critical for performance (see find_all_callers).
             query = f"""
                 MATCH (caller:Function {{name: $function_name{path_filter}}})
-                MATCH p = (caller)-[:CALLS*]->()
+                MATCH p = (caller)-[:CALLS*1..15]->()
                 WITH p as p, nodes(p) as path_nodes
                 WITH path_nodes[size(path_nodes) - 1] as f
                 {repo_filter}
