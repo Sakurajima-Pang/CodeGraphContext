@@ -78,4 +78,6 @@ todo.md
 .codegraphcontext
 .ignore
 extensions/vscode/out/
-extensions/vscode/*.vsix
+extensions/vscode/*.vsix.opencode/
+cgc_error.txt
+cgc_output.txt
